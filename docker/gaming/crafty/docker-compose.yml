@@ -1,0 +1,35 @@
+
+version: "3.8"
+
+services:
+  crafty:
+    image: arcadiatechnology/crafty-4:${VERSION_CRAFTY}
+    container_name: crafty
+    restart: unless-stopped
+    environment:
+      TZ: "Europe/Helsinki"
+      # Optional: if you need to run Crafty on a non-default port inside the container:
+      # CRAFTY_PORT: "8443"
+    ports:
+      - "8443:8443"              # Crafty Web UI (HTTPS)
+      - "19132-19140:19132-19140/udp"
+
+      # If you plan multiple Bedrock servers, pre-map extra UDP ports here, e.g.:
+      # - "19133:19133/udp"      # Bedrock Server #2
+      # - "19134:19134/udp"      # Bedrock Server #3
+    volumes:
+      - /home/jweymarn/docker/minecraft/crafty/backups:/crafty/backups
+      - /home/jweymarn/docker/minecraft/crafty/logs:/crafty/logs
+      - /home/jweymarn/docker/minecraft/crafty/servers:/crafty/servers
+      - /home/jweymarn/docker/minecraft/crafty/config:/crafty/app/config
+
+    labels:
+      - "wud.watch=true"
+      - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
+      # Nice display name in WUD UI/notifications:
+      - "wud.displayName=Crafty Controller"
+      # Optional: link shown in WUD UI to jump to the image page
+      - "wud.link=https://gitlab.com/crafty-controller/crafty-4/-/blob/master/CHANGELOG.md"
+      # Optional: if you want to explicitly pin the registry (usually auto-detected)
+      # - "wud.registry=docker.io"
+      - dev.dozzle.url=https://ha-gen2.local:8443

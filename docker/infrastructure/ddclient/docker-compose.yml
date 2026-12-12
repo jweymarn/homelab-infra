@@ -1,0 +1,17 @@
+services:
+  ddclient:
+    image: lscr.io/linuxserver/ddclient:${VERSION_DDCLIENT}
+    container_name: ddclient
+    environment:
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/jweymarn/docker/ddclient/config:/config
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.link.template=https://github.com/linuxserver/docker-ddclient/releases
+  

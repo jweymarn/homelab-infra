@@ -1,0 +1,26 @@
+services:
+  duckdns:
+    image: lscr.io/linuxserver/duckdns:latest
+    container_name: duckdns
+    environment:
+      - TZ=Europe/Helsinki
+      - SUBDOMAINS=jweymarn.duckdns.org
+      - TOKEN=${TOKEN}
+      - LOG_FILE=false
+    volumes:
+      - /home/ha_user/duckdns/config:/config
+    restart: unless-stopped
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.6
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    labels:
+      # Watch for digest changes when the tag itself doesn't change (like "latest")
+      - wud.watch.digest=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.link.template=https://github.com/linuxserver/docker-duckdns/releases
+networks:
+  home_net:
+    external: true

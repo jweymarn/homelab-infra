@@ -1,0 +1,44 @@
+services:
+  whatsupdocker:
+    image: getwud/wud:latest # ${VERSION_WUD}
+    container_name: wud
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Helsinki
+      - WUD_AUTH_BASIC_JWEYMARN_USER=jweymarn
+      - WUD_AUTH_BASIC_JWEYMARN_HASH=${WUD_AUTH_HASH:?set WUD_AUTH_HASH}
+      - WUD_TRIGGER_MQTT_MOSQUITTO_URL=mqtt://mosquitto:1883
+      - WUD_TRIGGER_MQTT_MOSQUITTO_USER=jweymarn
+      - WUD_TRIGGER_MQTT_MOSQUITTO_PASSWORD=${MQTT_PASSWORD:?set MQTT_PASSWORD}
+      - WUD_TRIGGER_MQTT_MOSQUITTO_HASS_ENABLED=true
+      - WUD_TRIGGER_MQTT_MOSQUITTO_HASS_DISCOVERY=true
+      - WUD_REGISTRY_LSCR_PRIVATE_USERNAME=jweymarn
+      - WUD_REGISTRY_LSCR_PRIVATE_TOKEN=${LSCR_PRIVATE_TOKEN:?set LSCR_PRIVATE_TOKEN}
+      - WUD_WATCHER_LOCAL_CRON=0 1 * * *
+      - WUD_TRIGGER_DOCKER_LOCAL_SELFUPDATE=true
+
+      # 2026-10-27: Using Claude to enable update button
+      - WUD_TRIGGER_DOCKER_LOCAL_AUTO=false
+      - WUD_TRIGGER_DOCKER_LOCAL_DRYRUN=false   # true = simulate only, false = actually update
+
+      # Triggering updates
+      # - WUD_TRIGGER_DOCKER_LOCAL_PRUNE=false # This seems to just run the update
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - 3000:3000
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.11
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    labels:
+      - wud.watch=true
+      - wud.watch.digest=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.link.template=https://github.com/getwud/wud/releases
+      - dev.dozzle.url=http://ha-gen2.local:3000
+networks:
+  home_net:
+    external: true

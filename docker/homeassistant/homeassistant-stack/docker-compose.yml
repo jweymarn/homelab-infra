@@ -1,0 +1,77 @@
+networks:
+  home_net:
+    external: true
+
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: ghcr.io/home-assistant/home-assistant:${version_homeassistant}
+    restart: unless-stopped
+    network_mode: host
+    privileged: true
+    dns:
+      - 192.168.0.66     # Your AdGuard (host) IP
+      - 1.1.1.1          # Fallback
+    volumes:
+      - /home/ha_user/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro              # Bluetooth
+    environment:
+      - TZ=Europe/Helsinki
+      - PYTHONASYNCIODNS=0         # force to use the systems standard resolver (which knows how to handle Tailscale names)
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto # Watch only numeric stable releases (YYYY.M.P)
+      - "wud.tag.include=^\\d{4}\\.\\d+\\.\\d+$"
+      - wud.link.template=https://github.com/home-assistant/core/releases
+      - dev.dozzle.url=http://ha-gen2.local:8123
+
+  esphome:
+    container_name: esphome
+    image: ghcr.io/esphome/esphome:${version_esphome}
+    volumes:
+      - /home/ha_user/esphome:/config
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "6052:6052"
+    network_mode: host
+    dns:
+      - 192.168.0.66     # Your AdGuard (host) IP
+      - 1.1.1.1          # Fallback
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - "wud.tag.include=^\\d{4}\\.\\d+\\.\\d+$"
+      - wud.link.template=https://github.com/esphome/esphome/releases
+      - dev.dozzle.url=http://ha-gen2.local:6052
+
+  mosquitto:
+    container_name: mosquitto
+    image: eclipse-mosquitto:${version_mosquitto}
+    # use command mosquitto -h on container console to check current version
+    # latest tag: https://hub.docker.com/layers/library/eclipse-mosquitto/latest
+    environment:
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/ha_user/mosquitto/config:/mosquitto/config
+      - /home/ha_user/mosquitto/data:/mosquitto/data
+      - /home/ha_user/mosquitto/log:/mosquitto/log
+      - /home/ha_user/mosquitto/config/passwords.txt:/mosquitto/data/passwords.txt
+    ports:
+      - "1883:1883"  # plain MQTT
+      - "9001:9001"  # MQTT over TLS (only active if a TLS listener is set in mosquitto.conf)
+      - "8883:8883"  # MQTT over WebSockets (also only if a websockets listener is configured). It is for browser-based MQTT clients and is not a UI itself.
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.7
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^\d+\.\d+\.\d+(-alpine)?$
+      - wud.link.template=https://hub.docker.com/layers/library/eclipse-mosquitto/latest
+        

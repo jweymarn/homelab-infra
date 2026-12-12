@@ -1,0 +1,102 @@
+# Immich test stack - read-only External Library on the Synology CIFS mount.
+# Everything Immich writes (DB, thumbnails, previews, ML models) stays on the SSD.
+# Before the first start, compare the database and valkey image lines below with
+# https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
+# and use the release file's versions if they differ.
+
+name: immich
+
+networks:
+  home_net:
+    external: true
+  backend:
+    driver: bridge   # private network for db/redis/ML (not internal, ML must download its models)
+
+services:
+  immich-server:
+    container_name: immich_server
+    image: ghcr.io/immich-app/immich-server:${VERSION_IMMICH:-release}
+    user: 1002:1002   # nas_user, owns the SSD data folders
+    environment:
+      - TZ=Europe/Helsinki
+      - DB_HOSTNAME=immich_postgres
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DATABASE_NAME=immich
+      - REDIS_HOSTNAME=immich_redis
+    devices:
+      - /dev/dri:/dev/dri   # Intel QSV for video transcoding, same as Jellyfin
+    group_add:
+      - "992"               # render group, same as Jellyfin
+    volumes:
+      - ${UPLOAD_LOCATION}:/data   # SSD: thumbnails, previews, transcodes
+      - /mnt/synologynas/OneDrive/Jon/Kuvat:/external/Kuvat   # NAS, read-only
+    ports:
+      - "2283:2283"
+    depends_on:
+      - redis
+      - database
+    restart: unless-stopped
+    labels:
+      - wud.watch.digest=true # when using the moving 'release' tag
+      - "wud.tag.include=^release$$"
+      - "wud.link.template=https://github.com/immich-app/immich/releases/latest"
+      - dev.dozzle.url=http://ha-gen2.local:2283
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.21
+      backend:
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+
+  immich-machine-learning:
+    container_name: immich_machine_learning
+    image: ghcr.io/immich-app/immich-machine-learning:${VERSION_IMMICH:-release}-openvino
+    environment:
+      - TZ=Europe/Helsinki
+    device_cgroup_rules:
+      - 'c 189:* rmw'
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - ${ML_CACHE_LOCATION}:/cache   # SSD: downloaded ML models
+      - /dev/bus/usb:/dev/bus/usb
+    restart: unless-stopped
+    labels:
+      - wud.watch.digest=false # Don't want to monitor this
+      - "wud.tag.include=^release-openvino$$"
+      - "wud.link.template=https://github.com/immich-app/immich/releases/latest"
+    networks:
+      - backend
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+
+  redis:
+    container_name: immich_redis
+    image: docker.io/valkey/valkey:${VERSION_REDIS}
+    healthcheck:
+      test: redis-cli ping || exit 1
+    restart: unless-stopped
+    networks:
+      - backend
+    labels:
+      - wud.watch=false # WUD should ignore because this should be updated as requested by the above services
+      
+  database:
+    container_name: immich_postgres
+    image: ghcr.io/immich-app/postgres:${VERSION_DATABASE}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+    volumes:
+      - ${DB_DATA_LOCATION}:/var/lib/postgresql/data   # SSD only, never on the NAS
+    shm_size: 128mb
+    restart: unless-stopped
+    networks:
+      - backend
+    labels:
+      - wud.watch=false # WUD should ignore because database update is serious stuff

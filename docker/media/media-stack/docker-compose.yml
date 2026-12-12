@@ -1,0 +1,286 @@
+networks:
+  home_net:
+    external: true
+
+services:
+  qbittorrent:
+    image: linuxserver/qbittorrent:${VERSION_QBITTORRENT}
+    container_name: qbittorrent
+    environment:
+      - PUID=1002 # nas_user 
+      - PGID=1002
+      - TZ=Europe/Helsinki
+      - WEBUI_PORT=8080
+    volumes:
+      - /home/nas_user/docker/media/qbittorrent/config:/config
+      - /mnt/synologynas/Media:/synologynas
+    ports:
+      - "8080:8080"
+      - "6882:6882"
+      - "6882:6882/udp"
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/linuxserver/docker-qbittorrent/releases
+      - dev.dozzle.url=http://ha-gen2.local:8080
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.8
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+      
+  jellyfin:
+    image: jellyfin/jellyfin:${VERSION_JELLYFIN}
+    container_name: jellyfin
+    user: 1002:1002  # <--- ADD THIS LINE (matches your NAS user)
+    environment:
+      - TZ=Europe/Helsinki
+      - LIBVA_DRIVER_NAME=iHD  # Explicitly set the driver
+      - JELLYFIN_FFmpeg__HardwareAccelerationType=qsv
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "992" # Added this 2026-02-08 troubleshooting why some files don't play. This should verify hardware access
+    volumes:
+      - /home/nas_user/docker/media/jellyfin/config:/config
+      - /home/nas_user/docker/media/jellyfin/cache:/cache # Added this 2026-02-08 troubleshooting why some files don't play
+      - /mnt/synologynas/Media:/synologynas
+    ports:
+      - "8096:8096"
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/jellyfin/jellyfin/releases
+      - dev.dozzle.url=http://ha-gen2.local:8096
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.9
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+
+  sonarr:
+    image: linuxserver/sonarr:${VERSION_SONARR}
+    container_name: sonarr
+    environment:
+      - PUID=1002
+      - PGID=1002
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/nas_user/docker/media/sonarr/config:/config
+      - /mnt/synologynas/Media:/synologynas
+    ports:
+      - "8989:8989"
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/linuxserver/docker-sonarr/releases
+      - dev.dozzle.url=http://ha-gen2.local:8989
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.10  
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+      
+  radarr:
+    image: linuxserver/radarr:${VERSION_RADARR}
+    container_name: radarr
+    environment:
+      - PUID=1002
+      - PGID=1002
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/nas_user/docker/media/radarr/config:/config
+      - /mnt/synologynas/Media:/synologynas
+    ports:
+      - "7878:7878"
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/linuxserver/docker-radarr/releases/
+      - dev.dozzle.url=http://ha-gen2.local:7878
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.2
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+      
+  prowlarr:
+    image: linuxserver/prowlarr:${VERSION_PROWLARR}
+    container_name: prowlarr
+    environment:
+      - PUID=1002
+      - PGID=1002
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/nas_user/docker/media/prowlarr/config:/config
+    ports:
+      - "9696:9696"
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^\d+\.\d+\.\d+(\.\d+)?$
+      - wud.link.template=https://github.com/linuxserver/docker-prowlarr/releases
+      - dev.dozzle.url=http://ha-gen2.local:9696
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.12
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+      
+  unpackerr:
+    image: golift/unpackerr:${VERSION_UNPACKERR}
+    container_name: unpackerr
+    environment:
+      - PUID=1002
+      - PGID=1002
+      - TZ=Europe/Helsinki
+      - UN_SONARR_0_URL=http://sonarr:8989
+      - UN_SONARR_0_API_KEY=${SONARR_API_KEY:?set SONARR_API_KEY}
+      - UN_RADARR_0_URL=http://radarr:7878
+      - UN_RADARR_0_API_KEY=${RADARR_API_KEY:?set RADARR_API_KEY}
+      - UN_LOG_FILE=/config/unpackerr.log
+      # Make the log less noisy:
+      - UN_ACTIVITY=true       # hide the queue lines when all counts are zero
+      - UN_LOG_QUEUES=5m       # log queue status every 5 minutes instead of every minute (default 1m)
+      - UN_LOG_LEVEL=warn
+    ports:
+      - "5656:5656"
+    volumes:
+      - /home/nas_user/docker/media/unpackerr/config:/config
+      - /mnt/synologynas/Media:/synologynas
+    restart: unless-stopped
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/unpackerr/unpackerr/releases
+      - dev.dozzle.url=http://ha-gen2.local:5656
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.5
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+      
+  notifiarr:
+    image: golift/notifiarr:${VERSION_NOTIFIARR}
+    container_name: notifiarr
+    hostname: notifiarr
+    environment:
+      - DN_LOG_LEVEL=warn
+    volumes:
+      - /home/nas_user/docker/media/notifiarr/config:/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "5454:5454"
+    restart: unless-stopped
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.3
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/Notifiarr/notifiarr/releases
+      - dev.dozzle.url=http://ha-gen2.local:5454
+  autobrr:
+    container_name: autobrr
+    image: ghcr.io/autobrr/autobrr:${VERSION_AUTOBRR}
+    restart: unless-stopped
+    environment:
+      - PUID=1002
+      - PGID=1002
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/nas_user/docker/media/autobrr/config:/config
+    ports:
+      - 7474:7474
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/autobrr/autobrr/releases
+      - dev.dozzle.url=http://ha-gen2.local:7474
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.4
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:${VERSION_SEERR}
+    init: true
+    container_name: seerr
+    environment:
+      - LOG_LEVEL=info
+      - TZ=Europe/Helsinki
+      - PORT=5055 #optional
+    ports:
+      - 5055:5055
+    volumes:
+      - /home/nas_user/docker/media/seerr/config:/app/config
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.17
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/seerr-team/seerr/releases
+      - dev.dozzle.url=http://ha-gen2.local:5055
+#  sportarr:
+#    image: sportarr/sportarr:latest
+#    container_name: sportarr
+#    environment:
+#      - PUID=1002
+#      - PGID=1002
+#      - TZ=Europe/Helsinki
+#      - UMASK=022
+#    volumes:
+#      - /home/nas_user/docker/media/sportarr/config:/config
+#      - /mnt/synologynas/Media:/synologynas
+#    ports:
+#      - "1867:1867"        # Web UI
+#    restart: no
+#    # restart: unless-stopped
+#    healthcheck:
+#      test: ["CMD-SHELL", "bash -c ':&gt; /dev/tcp/127.0.0.1/1867' || exit 1"]
+#      interval: 10s
+#      timeout: 5s
+#      retries: 3
+#      start_period: 90s
+#    labels:
+#      - "wud.tag.include=^latest$"
+#      - "wud.link.template=https://hub.docker.com/r/sportarr/sportarr/tags"
+#
+#    networks:
+#      home_net:
+#        ipv4_address: 172.23.0.16

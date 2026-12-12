@@ -1,0 +1,35 @@
+version: '3'
+
+services:
+  npm:
+    image: jc21/nginx-proxy-manager:${VERSION_NPM}
+    container_name: npm
+    restart: unless-stopped
+    ports:
+      - "80:80"     # HTTP
+      - "81:81"     # Admin UI
+      - "443:443"   # HTTPS
+    volumes:
+      - /home/ha_user/npm/data:/data
+      - /home/ha_user/npm/letsencrypt:/etc/letsencrypt
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.13
+    dns:
+      - 192.168.0.66
+      - 1.1.1.1
+    labels:
+      - wud.watch=true      
+      # Only consider SemVer tags like 2.11.3 (ignore 'latest')
+      - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
+      # One-click link to Docker Hub tags
+      - wud.link.template=https://github.com/NginxProxyManager/nginx-proxy-manager/releases
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - dev.dozzle.url=http://ha-gen2.local:81
+volumes:
+  npm_data:
+  npm_letsencrypt:
+
+networks:
+  home_net:
+    external: true

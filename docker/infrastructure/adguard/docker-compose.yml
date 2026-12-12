@@ -1,0 +1,17 @@
+services:
+  adguard:
+    image: adguard/adguardhome:${VERSION_ADGUARD}
+    container_name: adguard
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Helsinki
+    volumes:
+      - /home/ha_user/adguard/work:/opt/adguardhome/work
+      - /home/jweymarn/docker/adguard:/opt/adguardhome/conf
+    network_mode: host
+    labels:
+      - wud.watch=true
+      - wud.trigger.include=docker.local,mqtt.mosquitto
+      - wud.tag.include=^v\d+\.\d+\.\d+$
+      - wud.link.template=https://github.com/AdguardTeam/AdGuardHome/releases/
+      - dev.dozzle.url=http://ha-gen2.local:3010

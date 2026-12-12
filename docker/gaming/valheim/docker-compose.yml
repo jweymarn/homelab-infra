@@ -1,0 +1,29 @@
+services:
+  valheim:
+    image: lloesche/valheim-server:latest
+    container_name: valheim
+    restart: unless-stopped
+
+    ports:
+      - "2456-2458:2456-2458/udp"
+
+    environment:
+      SERVER_NAME: "Helvaim"
+      WORLD_NAME: "Helvaim"
+      SERVER_PASS: "24jkhfksdvnmb2kj4!!sd"
+
+      WORLD_MODIFIER_RESOURCERATE: "3"
+      WORLD_MODIFIER_RAIDS: "less"
+      WORLD_MODIFIER_DEATHPENALTY: "casual"
+      WORLD_MODIFIER_PORTALS: "casual"
+      
+      TZ: "Europe/Helsinki"
+
+      # Optional
+      UPDATE_CRON: "0 6 * * *"   # Check for updates daily
+      BACKUPS: "true"
+      BACKUPS_CRON: "0 */6 * * *"
+
+    volumes:
+      - /home/jweymarn/docker/valheim/config:/config
+      - /home/jweymarn/docker/valheim/data:/opt/valheim

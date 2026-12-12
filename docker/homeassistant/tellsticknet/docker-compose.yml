@@ -1,0 +1,26 @@
+networks:
+  home_net:
+    external: true
+
+services:
+  tellsticknet:
+    image: molobrakos/tellsticknet
+    container_name: tellsticknet
+    restart: unless-stopped
+    ports:
+      - "30303:30303/udp"
+      - "42314:42314/udp"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /home/ha_user/tellsticknet:/app/.config:ro
+
+    environment:
+      - MQTT_URL=mqtt://jweymarn:B168FC9716D988F091C4C049F226897D7A11ED919188C337657F20D67C18A4CD@192.168.0.66:1883
+    
+    entrypoint: ["python3", "-m", "tellsticknet"]
+    #command: -vv --ip 192.168.0.27 listen [--raw]
+    command: ["mqtt", "-vv"]   
+    
+    networks:
+      home_net:
+        ipv4_address: 172.23.0.15
